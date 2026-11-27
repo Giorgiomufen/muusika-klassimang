@@ -113,7 +113,7 @@ function renderHost() {
     </div>`
     }
     const qe = document.getElementById("kqr")
-    if (qe && !qe.dataset.done) { try { const q = qrcode(0, "M"); q.addData(url + "#join-" + H.code); q.make(); qe.innerHTML = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); qe.dataset.done = "1" } catch (e) {} }
+    if (qe && !qe.dataset.done) { try { const q = qrcode(0, "M"); q.addData(url + "?v=5#join-" + H.code); q.make(); qe.innerHTML = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); qe.dataset.done = "1" } catch (e) {} }
     document.getElementById("kmins").textContent = hostMins + " min"
     const st = document.getElementById("kstart")
     st.textContent = `Start (${n} ${n === 1 ? "player" : "players"})`
@@ -134,7 +134,7 @@ function renderHost() {
     </div>`
     }
     const q2 = document.getElementById("kqr2")
-    if (q2 && !q2.dataset.done) { try { const q = qrcode(0, "M"); q.addData(url + "#join-" + H.code); q.make(); q2.innerHTML = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); q2.dataset.done = "1" } catch (e) {} }
+    if (q2 && !q2.dataset.done) { try { const q = qrcode(0, "M"); q.addData(url + "?v=5#join-" + H.code); q.make(); q2.innerHTML = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); q2.dataset.done = "1" } catch (e) {} }
     document.getElementById("kstats").textContent = `${n} players · ${total} answers · ${total ? Math.round((right / total) * 100) : 0}% correct`
     const bd = document.getElementById("kboard")
     bd.className = "k-board" + (n > 10 ? " k-two" : "")
@@ -155,7 +155,7 @@ function renderHost() {
 
 
 /* ================= RELAY (MQTT over WebSocket, fallback when WebRTC is blocked) ================= */
-const BROKERS = ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt"]
+const BROKERS = ["wss://public:public@public.cloud.shiftr.io", "wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt"]
 const TOPIC = (code) => "mk20klass-v1/" + code
 function mqttClient(url) {
   try { return mqtt.connect(url, { clientId: "mk" + Math.random().toString(36).slice(2, 12), keepalive: 30, reconnectPeriod: 2000, connectTimeout: 8000, clean: true }) } catch (e) { return null }
@@ -215,7 +215,7 @@ function home(msg = "") {
   history.replaceState(null, "", location.pathname)
   root.innerHTML = `<div class="k-wrap">
     <h1 class="k-title">🎼 20. saj muusika</h1>
-    <p class="k-sub">Gershwin · Bartók · Orff · Britten · Prokofjev · Šostakovitš</p>
+    <p class="k-sub">Gershwin · Bartók · Orff · Britten · Prokofjev · Šostakovitš <small style="opacity:.5">v5</small></p>
     <div class="k-card">
       <label class="k-lab" for="kcode">Game code</label>
       <input id="kcode" class="k-in k-code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD" value="${esc(JOIN_CODE)}">
@@ -234,7 +234,7 @@ function doJoin() {
   if (!nick) return home("Enter your name.")
   store.code = code; store.nick = nick; save()
   unlockAudio()
-  root.innerHTML = `<div class="k-wrap k-center"><h1 class="k-title">Joining…</h1><p class="k-sub" id="kjoinmsg"></p><button class="k-link" data-k="home">Cancel</button></div>`
+  root.innerHTML = `<div class="k-wrap k-center"><h1 class="k-title">Joining…</h1><p class="k-sub" id="kjoinmsg">Connecting…</p><button class="k-link" data-k="home">Cancel</button></div>`
   P = { code, st: null, stAt: 0, conn: null, peer: null, tries: 0, alive: true }
   Q = shuffle(buildPool()); qi = 0; cur = null
   connectPlayer()
