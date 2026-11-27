@@ -103,14 +103,16 @@ function renderHost() {
     if (shell !== "lobby") {
       root.dataset.view = "lobby"
       root.innerHTML = `<div class="k-host">
-      <p class="k-hint">Open <b>${esc(url.replace(/^https?:\/\//, ""))}</b> on your phone and enter</p>
-      <div class="k-bigcode">${esc(H.code)}</div>
+      <p class="k-hint">Scan the QR code, or open <b>${esc(url.replace(/^https?:\/\//, ""))}</b> and enter the code</p>
+      <div class="k-qrrow"><div class="k-qr" id="kqr"></div><div class="k-bigcode">${esc(H.code)}</div></div>
       <div class="k-row"><button class="k-btn" data-k="mins" data-v="-5">−5</button><span class="k-mins" id="kmins"></span><button class="k-btn" data-k="mins" data-v="5">+5</button>
       <button class="k-btn k-go k-start" data-k="start" id="kstart"></button></div>
       <div class="k-chips" id="kchips"></div>
       <button class="k-link" data-k="newhost">New code</button>
     </div>`
     }
+    const qe = document.getElementById("kqr")
+    if (qe && !qe.dataset.done) { try { const q = qrcode(0, "M"); q.addData(url + "#join-" + H.code); q.make(); qe.innerHTML = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); qe.dataset.done = "1" } catch (e) {} }
     document.getElementById("kmins").textContent = hostMins + " min"
     const st = document.getElementById("kstart")
     st.textContent = `Start (${n} ${n === 1 ? "player" : "players"})`
@@ -156,6 +158,7 @@ function unlockAudio() { if (unlocked) return; unlocked = true; audio.src = AUDI
 let P = null // {peer, conn, code, st, stAt}
 let Q = [], qi = 0, cur = null, phase = "answer", sel = null, lastGain = 0, ansId = 0, pTick = null
 
+let JOIN_CODE = ((location.hash.match(/^#join-([A-Z]{4})$/i) || [])[1] || "").toUpperCase()
 function home(msg = "") {
   root.dataset.view = ""
   history.replaceState(null, "", location.pathname)
@@ -164,7 +167,7 @@ function home(msg = "") {
     <p class="k-sub">Gershwin · Bartók · Orff · Britten · Prokofjev · Šostakovitš</p>
     <div class="k-card">
       <label class="k-lab" for="kcode">Game code</label>
-      <input id="kcode" class="k-in k-code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD" value="">
+      <input id="kcode" class="k-in k-code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD" value="${esc(JOIN_CODE)}">
       <label class="k-lab" for="knick">Your name</label>
       <input id="knick" class="k-in" maxlength="18" autocomplete="off" placeholder="Name" value="${esc(store.nick || "")}">
       <p class="k-err">${esc(msg)}</p>
