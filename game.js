@@ -127,11 +127,13 @@ function renderHost() {
     if (shell !== "live") {
       root.dataset.view = "live"
       root.innerHTML = `<div class="k-host">
-      <div class="k-hbar"><span class="k-codesm">Code <b>${esc(H.code)}</b></span><span id="ktime" class="k-time">${fmt(H.endsAt - Date.now())}</span><span class="k-codesm" id="kstats"></span></div>
+      <div class="k-hbar"><span class="k-codesm k-join"><span class="k-qr k-qrsm" id="kqr2"></span><span>Join: <b>${esc(H.code)}</b></span></span><span id="ktime" class="k-time">${fmt(H.endsAt - Date.now())}</span><span class="k-codesm" id="kstats"></span></div>
       <ol class="k-board" id="kboard"></ol>
       <button class="k-link" data-k="end" id="kend">End now</button>
     </div>`
     }
+    const q2 = document.getElementById("kqr2")
+    if (q2 && !q2.dataset.done) { try { const q = qrcode(0, "M"); q.addData(url + "#join-" + H.code); q.make(); q2.innerHTML = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); q2.dataset.done = "1" } catch (e) {} }
     document.getElementById("kstats").textContent = `${n} players · ${total} answers · ${total ? Math.round((right / total) * 100) : 0}% correct`
     const bd = document.getElementById("kboard")
     bd.className = "k-board" + (n > 10 ? " k-two" : "")
