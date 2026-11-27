@@ -138,16 +138,16 @@ function renderHost() {
     document.getElementById("kstats").textContent = `${n} players · ${total} answers · ${total ? Math.round((right / total) * 100) : 0}% correct`
     const bd = document.getElementById("kboard")
     bd.className = "k-board" + (n > 10 ? " k-two" : "")
-    bd.innerHTML = list.map((p, i) => `<li class="k-line"><span class="k-rank">${i + 1}</span><span class="k-name">${esc(p.nick)}${p.streak >= 3 ? ` <span class="k-fire">🔥${p.streak}</span>` : ""}</span><span class="k-barw"><i style="width:${Math.round((p.score / max) * 100)}%"></i></span><span class="k-score">${p.score}</span></li>`).join("")
+    bd.innerHTML = list.map((p, i) => `<li class="k-line"><span class="k-rank">${i + 1}</span><span class="k-name">${esc(p.nick)}${p.streak >= 3 ? ` <span class="k-fire">🔥${p.streak}</span>` : ""}</span><span class="k-barw"><i style="width:${Math.round((p.score / max) * 100)}%"></i></span><span class="k-rw"><b class="k-ok">✓${p.right}</b> <b class="k-no">✗${p.wrong}</b></span><span class="k-score">${p.score}</span></li>`).join("")
     return
   }
   root.dataset.view = "over"
   const [a, b, c] = list
-  const pod = (p, place, cls) => (p ? `<div class="k-pod ${cls}"><div class="k-podname">${esc(p.nick)}</div><div class="k-podscore">${p.score}</div><div class="k-podblock">${place}</div></div>` : `<div class="k-pod ${cls}"></div>`)
+  const pod = (p, place, cls) => (p ? `<div class="k-pod ${cls}"><div class="k-podname">${esc(p.nick)}</div><div class="k-podscore">${p.score} · <span class="k-ok">✓${p.right}</span> <span class="k-no">✗${p.wrong}</span></div><div class="k-podblock">${place}</div></div>` : `<div class="k-pod ${cls}"></div>`)
   root.innerHTML = `<div class="k-host">
     <h1 class="k-title">🏆 Results</h1>
     <div class="k-podium">${pod(b, 2, "p2")}${pod(a, 1, "p1")}${pod(c, 3, "p3")}</div>
-    <ol class="k-board k-small k-two" start="4">${list.slice(3).map((p, i) => `<li class="k-line"><span class="k-rank">${i + 4}</span><span class="k-name">${esc(p.nick)}</span><span class="k-score">${p.score}</span></li>`).join("")}</ol>
+    <ol class="k-board k-small k-two" start="4">${list.slice(3).map((p, i) => `<li class="k-line"><span class="k-rank">${i + 4}</span><span class="k-name">${esc(p.nick)}</span><span class="k-rw"><b class="k-ok">✓${p.right}</b> <b class="k-no">✗${p.wrong}</b></span><span class="k-score">${p.score}</span></li>`).join("")}</ol>
     <p class="k-hint">${total} answers · ${total ? Math.round((right / total) * 100) : 0}% correct</p>
     <button class="k-btn" data-k="newhost">New game</button>
   </div>`
