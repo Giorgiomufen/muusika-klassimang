@@ -38,6 +38,7 @@ function hostStart(resume) {
   root.dataset.view = ""
   root.innerHTML = `<div class="k-wrap k-center"><h1 class="k-title">Connecting…</h1></div>`
   openHostPeer(0)
+  hostRelayStart()
   clearInterval(hostTick)
   hostTick = setInterval(() => {
     if (H.state === "live") {
@@ -152,6 +153,54 @@ function renderHost() {
   </div>`
 }
 
+
+/* ================= RELAY (MQTT over WebSocket, fallback when WebRTC is blocked) ================= */
+const BROKERS = ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt"]
+const TOPIC = (code) => "mk20klass-v1/" + code
+function mqttClient(url) {
+  try { return mqtt.connect(url, { clientId: "mk" + Math.random().toString(36).slice(2, 12), keepalive: 30, reconnectPeriod: 2000, connectTimeout: 8000, clean: true }) } catch (e) { return null }
+}
+// host: listen on all brokers, reply on the broker the message came from
+let hostRelays = []
+function hostRelayStart() {
+  hostRelays.forEach((c) => { try { c.end(true) } catch (e) {} })
+  hostRelays = []
+  const base = TOPIC(H.code)
+  BROKERS.forEach((url) => {
+    const cl = mqttClient(url)
+    if (!cl) return
+    hostRelays.push(cl)
+    cl.on("connect", () => { cl.subscribe(base + "/up", { qos: 0 }); dirty = true })
+    cl.on("message", (topic, buf) => {
+      let m; try { m = JSON.parse(buf.toString()) } catch (e) { return }
+      const pid = String(m.pid || "").slice(0, 64); if (!pid) return
+      const fake = { peer: "mqtt-" + pid, open: true, send: (x) => { try { cl.publish(base + "/p/" + pid, JSON.stringify(x), { qos: 0 }) } catch (e) {} } }
+      if (m.t === "join") { const old = conns.get(fake.peer); if (old) fake.open = true }
+      onHostMsg(fake, m)
+    })
+  })
+}
+// player: first broker that connects wins
+let pRelay = null, pRelayOk = false
+function playerRelayStart() {
+  if (pRelay) return
+  const base = TOPIC(P.code)
+  const clients = BROKERS.map((url) => mqttClient(url)).filter(Boolean)
+  clients.forEach((cl) => {
+    cl.on("connect", () => {
+      if (pRelay && pRelay !== cl) { try { cl.end(true) } catch (e) {} return }
+      pRelay = cl; pRelayOk = true
+      clients.forEach((o) => { if (o !== cl) try { o.end(true) } catch (e) {} })
+      cl.subscribe(base + "/p/" + store.pid, { qos: 0 })
+      relaySend({ t: "join", pid: store.pid, nick: store.nick })
+    })
+    cl.on("message", (topic, buf) => { let m; try { m = JSON.parse(buf.toString()) } catch (e) { return } onPlayerMsg(m) })
+    cl.on("close", () => { if (pRelay === cl) pRelayOk = false })
+    cl.on("connect", () => { if (pRelay === cl) pRelayOk = true })
+  })
+}
+function relaySend(m) { try { if (pRelay && pRelay.connected) { pRelay.publish(TOPIC(P.code) + "/up", JSON.stringify(m), { qos: 0 }); return true } } catch (e) {} return false }
+
 /* ================= PLAYER ================= */
 const audio = new Audio()
 audio.preload = "auto"
@@ -189,6 +238,8 @@ function doJoin() {
   P = { code, st: null, stAt: 0, conn: null, peer: null, tries: 0, alive: true }
   Q = shuffle(buildPool()); qi = 0; cur = null
   connectPlayer()
+  pRelay = null; pRelayOk = false
+  playerRelayStart()
   clearInterval(pTick)
   pTick = setInterval(playerTick, 300)
 }
@@ -216,7 +267,7 @@ function openConn() {
   c.on("close", () => { if (P && P.alive) setTimeout(openConn, 1500) })
   c.on("error", () => {})
 }
-function send(m) { try { if (P && P.conn && P.conn.open) { P.conn.send(m); return true } } catch (e) {} return false }
+function send(m) { try { if (P && P.conn && P.conn.open) { P.conn.send(m); return true } } catch (e) {} return relaySend(m) }
 function onPlayerMsg(m) {
   if (!m) return
   if (m.t === "gain") { lastGain = m.gain; const b = root.querySelector(".k-fb.ok b"); if (b) b.textContent = "Correct! +" + m.gain; return }
@@ -228,10 +279,12 @@ function onPlayerMsg(m) {
   else updateTop()
 }
 function leftMs() { return P && P.st ? P.st.left - (Date.now() - P.stAt) : 0 }
+let lastJoinPing = 0
 function playerTick() {
+  if (P && !P.st && Date.now() - lastJoinPing > 3000) { lastJoinPing = Date.now(); relaySend({ t: "join", pid: store.pid, nick: store.nick }); const p2p = P.conn && P.conn.open; setMsg(p2p || pRelayOk ? "Connecting to the game…" : "Connecting… (check internet)") }
   if (!P || !P.st || P.st.state !== "live") return
   const t = document.getElementById("ptime"); if (t) t.textContent = fmt(leftMs())
-  const dot = document.getElementById("pnet"); if (dot) dot.textContent = P.conn && P.conn.open ? "" : "⚠ reconnecting"
+  const dot = document.getElementById("pnet"); if (dot) dot.textContent = (P.conn && P.conn.open) || (pRelay && pRelay.connected) ? "" : "⚠ reconnecting"
 }
 function nextQ() {
   if (!Q.length || qi >= Q.length) { Q = shuffle(buildPool()); qi = 0 }
@@ -306,7 +359,7 @@ document.addEventListener("click", (e) => {
   if (k === "join") doJoin()
   else if (k === "host") hostStart(false)
   else if (k === "newhost") { if (hostPeer) try { hostPeer.destroy() } catch (x) {} hostStart(false) }
-  else if (k === "home") { if (P) { P.alive = false; try { P.peer.destroy() } catch (x) {} } P = null; audio.pause(); home() }
+  else if (k === "home") { if (P) { P.alive = false; try { P.peer.destroy() } catch (x) {} } try { pRelay && pRelay.end(true) } catch (x) {} pRelay = null; P = null; audio.pause(); home() }
   else if (k === "mins") { hostMins = Math.min(45, Math.max(5, hostMins + Number(v))); renderHost() }
   else if (k === "start") { H.state = "live"; H.mins = hostMins; H.endsAt = Date.now() + hostMins * 60000; hostSave(); dirty = true }
   else if (k === "end") { if (Date.now() - endArm < 5000) { H.state = "over"; H.endsAt = Date.now(); hostSave(); dirty = true } else { endArm = Date.now(); b.textContent = "Tap again to end" } }
